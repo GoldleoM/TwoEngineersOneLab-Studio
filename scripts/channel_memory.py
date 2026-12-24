@@ -17,6 +17,8 @@ def remember(p,out):
         stage=Path(temp)/'revision'
         stage.mkdir()
         shutil.copy2(p,stage)
+        for name in ('scene.py','STORY.md','research.json'):
+            if (p.parent/name).is_file():shutil.copy2(p.parent/name,stage)
         for name in [*review['files'],'review.json','effects.json','mix.wav','effects.wav']:
             if (out/name).is_file():shutil.copy2(out/name,stage)
         if (out/'takes').is_dir():shutil.copytree(out/'takes',stage/'takes')
@@ -86,7 +88,7 @@ def inventory(root):
     # Only generated working files. Nothing here removes files or guesses at user assets.
     rows=[]
     experiments={p.parent.name for p in (root/'episodes').glob('*/episode.json')
-                 if p.parent.name!='005-trailer' and read(p).get('stage')=='test'}
+                 if read(p).get('stage')=='test'}
     for folder in (root/'renders').iterdir():
         if not folder.is_dir():continue
         for f in folder.rglob('*'):

@@ -46,6 +46,8 @@ def media_id(plan,p):
         'channel_art','channel_scenes','mirror_stage','pilot','sound_mix')]
     if any(s['scene']=='custom' for s in plan['shots']):
         files.append(ROOT/'scripts/custom_scenes.py')
+        if any('module' in s.get('props',{}) for s in plan['shots']):
+            files.append(p.parent/'scene.py')
     files.extend([ROOT/'assets/hosts/hosts_v1.py',ROOT/'models.json'])
     files.extend(sorted((ROOT/'assets/sfx').glob('*.ogg')))
     if plan['narrator']!='default':files.append(ROOT/'local/narrator'/(plan['narrator']+'.wav'))
@@ -79,6 +81,9 @@ def validate(data,p):
         raise ValueError('Include a timezone in the schedule')
     for s in data['shots']:
         n=len(s['line'].split('|'))
+        if 'module' in s.get('props',{}):
+            if s['scene']!='custom' or s['props']['module']!=p.parent.name or not (p.parent/'scene.py').is_file():
+                raise ValueError('Custom art needs this episode slug and a local scene.py')
         from mirror_stage import SCENES as mirror
         if s['scene'] in [*mirror,'vote','track','pause','freeze','control','dark'] and n<3:
             raise ValueError('Use at least three caption groups for '+s['scene'])
@@ -323,6 +328,7 @@ def main():
     parser.add_argument('--format',choices=['story','build'],default='story')
     args=parser.parse_args()
     EP.mkdir(exist_ok=True)
+    OUT.mkdir(exist_ok=True,parents=True)
     if not (ROOT/'metrics.csv').is_file():
         (ROOT/'metrics.csv').write_bytes((ROOT/'examples/metrics.csv').read_bytes())
     if args.test and args.action!='new':parser.error('--test is only for new drafts')

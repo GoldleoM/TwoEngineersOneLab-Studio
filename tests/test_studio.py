@@ -43,6 +43,18 @@ class Studio(unittest.TestCase):
             data['shots'][0].update(invalid)
             with self.assertRaises(ValueError):c.validate(data,self.path)
 
+    def test_private_art_revision(self):
+        self.plan['shots'][1]['props']['module']='001-lights'
+        with self.assertRaises(ValueError):c.validate(self.plan,self.path)
+        scene=self.path.parent/'scene.py'
+        scene.write_text('def draw(*args): pass')
+        c.validate(self.plan,self.path)
+        before=c.media_id(self.plan,self.path)
+        scene.write_text('def draw(*args): return None')
+        self.assertNotEqual(before,c.media_id(self.plan,self.path))
+        self.plan['shots'][1]['props']['module']='../../elsewhere'
+        with self.assertRaises(ValueError):c.validate(self.plan,self.path)
+
     def test_no_implicit_permission(self):
         now=datetime.datetime.now().astimezone()
         review=dict(review_id='1'*64,schedule=(now+datetime.timedelta(days=1)).isoformat())

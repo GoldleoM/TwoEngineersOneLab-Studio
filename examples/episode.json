@@ -1,0 +1,77 @@
+{
+  "stage": "test",
+  "format": "story",
+  "language": "en",
+  "narrator": "default",
+  "delivery": "paced",
+  "wpm": 147,
+  "schedule": null,
+  "youtube_channel_id": "",
+  "instagram_username": "",
+  "title": "How many numbers fit in three lights?",
+  "question": "Can three tiny lights count past three?",
+  "hypothesis": "See whether the reveal holds attention.",
+  "sources": [
+    [
+      "scripts/custom_scenes.py",
+      "The three switches show the eight distinct binary states from 000 to 111."
+    ]
+  ],
+  "review": [
+    "Local technical demo. Never publish."
+  ],
+  "followups": [],
+  "posts": {
+    "YouTube Shorts": "Three lights, eight patterns. AI-generated narration."
+  },
+  "cover_second": 1,
+  "shots": [
+    {
+      "scene": "lab",
+      "beat": "hook",
+      "label": "ONLY THREE LIGHTS?",
+      "line": "Can three lights | count past three?",
+      "gap": 0.42,
+      "fx": [
+        [
+          0,
+          "switch_002"
+        ]
+      ]
+    },
+    {
+      "scene": "custom",
+      "beat": "proof",
+      "label": "COUNT FROM ZERO",
+      "props": {
+        "bits": 3
+      },
+      "line": "Watch them count | from zero to seven.",
+      "gap": 0.51,
+      "fx": [
+        [
+          0,
+          "click_001"
+        ],
+        [
+          1,
+          "toggle_001"
+        ]
+      ]
+    },
+    {
+      "scene": "jayant",
+      "label": "8 DIFFERENT PATTERNS",
+      "beat": "payoff",
+      "pose": "smirk",
+      "line": "The trick? | Lights out counts as zero.",
+      "gap": 0.48,
+      "fx": [
+        [
+          0,
+          "confirmation_001"
+        ]
+      ]
+    }
+  ]
+}

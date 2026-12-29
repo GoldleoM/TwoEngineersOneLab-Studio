@@ -28,3 +28,12 @@
 !/assets/sfx/*.md
 !/tests/
 !/tests/*.py
+# Local identities, credentials and launch settings always stay outside Git.
+.env
+.env.*
+!/.env.example
+*.pem
+*.key
+*credentials*.json
+*secret*.json
+youtube-desktop.json

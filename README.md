@@ -4,6 +4,14 @@ Turn a science question or a project into a narrated 2D Short with Aaron and Jay
 
 ![Aaron and Jayant in the four saved expressions](assets/hosts/model-sheet.jpg)
 
+## Setting up the uploader
+
+Download the code or pull the latest main branch. If Aaron supplied a channel `.env`, put it next to `studio.py`. Open the folder in your coding assistant and paste this prompt.
+
+> Read AGENTS.md and ACCOUNTS.md. Set up the YouTube and Instagram upload tools on this PC. Keep my existing .env. Run the local checks and tell me which sign-in steps I need to complete myself. Do not read out any secrets, upload a video or schedule a post.
+
+The [setup guide](ACCOUNTS.md) also has manual steps. `python studio.py accounts` installs the uploader dependencies without downloading speech models. Use [the blank template](.env.example) if you need to fill in the destination identifiers yourself. Rendering works without these settings.
+
 ## Make your first Short
 
 Install Git and Python 3.9 or newer with pip and venv. Windows x64 is the tested environment. Clone the repository and open the folder in a coding assistant that can read files, write Python and run terminal commands.
@@ -39,6 +47,9 @@ This renders a short binary counting example in test mode. Open [the example pla
 | `python studio.py check 001-camera` | Validate the script, cues and evidence. |
 | `python studio.py preview 001-camera` | Create narration, timed captions, cover and storyboard. |
 | `python studio.py build 001-camera` | Encode and decode-check a vertical 1080 × 1920, 30 fps MP4. |
+| `python studio.py accounts` | Prepare the upload environment and create a blank .env only if missing. |
+| `python studio.py upload doctor` | Check local settings without signing in. |
+| `python studio.py times` | Compare [posting times](LEARNING.md) by platform using local records. Works before setup. |
 | `python studio.py test` | Install the optional account libraries and run local tests with mocked platform calls. |
 
 Open `renders/channel/index.html` for production drafts, captions, covers, research notes and review IDs. Every successful build saves a revision under `episodes/<slug>/history/`. The review tool flags possible speech mistakes and fast captions. Listen and inspect before approving a release.

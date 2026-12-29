@@ -6,6 +6,7 @@ import re
 import time
 
 import channel
+import channel_accounts
 import release_check
 import twoeng
 
@@ -16,6 +17,9 @@ def prepare(episode, revision):
     review = release_check.check(episode, revision, datetime.now().astimezone(), PLATFORM)
     plan = channel.plans()[episode]
     handle = channel.read(plan).get('instagram_username')
+    configured = channel_accounts.load(channel.ROOT).get('instagram_username')
+    if configured and configured != str(handle).lower():
+        raise ValueError('The configured Instagram account differs from this review.')
     if (review['profile'] != 'TwoEng' or review['episode'] != episode
             or channel.digest(plan) != review['plan']):
         raise ValueError('Review changed or wrong profile. Stop and review again.')
@@ -42,6 +46,10 @@ def run(episode, revision, open_browser=False):
     print(review['review_id'], '@' + handle, when.isoformat(), movie, caption, sep='\n')
     if not open_browser:
         return
+    # The manual flow needs lead time before the scheduled click. Windowed
+    # API releases should use instagram_upload.py instead, never both routes.
+    if 'publish_until' in channel.read(channel.plans()[episode]).get('instagram', {}):
+        raise ValueError('Use the approved API window or review a separate manual release.')
 
     def recheck():
         if prepare(episode, revision) != (review, handle):

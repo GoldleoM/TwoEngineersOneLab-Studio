@@ -8,7 +8,62 @@ from datetime import date, datetime, timedelta, timezone
 from channel_metrics import PLATFORMS, compare, drop_note
 
 IST=timezone(timedelta(hours=5,minutes=30))
+# India-first experiments, not proven peak hours. See LEARNING.md and run
+# python studio.py times before proposing a date. Never auto-fill a release.
 EVENINGS=('18:30','21:30')
+TRIAL_SLOTS=('13:00',*EVENINGS)
+
+
+def nearest_slot(stamp, times=TRIAL_SLOTS):
+    if stamp.tzinfo is None:
+        raise ValueError('Include the UTC offset in published_at')
+    local=stamp.astimezone(IST)
+    minute=local.hour*60+local.minute
+    return next((s for s in times if abs(minute-int(s[:2])*60-int(s[3:]))<=30),None)
+
+
+def upload_times(root):
+    """Compare observed time slots separately from the complete-day cadence experiment."""
+    notes=['India time (IST, UTC+05:30). Test 18:30 and 21:30 first. Optional lunchtime test at 13:00.',
+           'Check audience activity and scheduled posts on both platforms before proposing an available time.']
+    data=compare(root/'metrics.csv') if (root/'metrics.csv').is_file() else {}
+    for platform,metric in [('YouTube Shorts','engaged_views'),('Instagram Reels','reach')]:
+        found=False
+        for (destination,age,kind),rows in sorted(data.items()):
+            if destination!=platform:
+                continue
+            # A thin sample, missing metric or unverified revision must not decide the slot.
+            # Require comparable posts on separate dates. Never combine 24h and 7d rows.
+            groups=defaultdict(lambda:defaultdict(list))
+            for row in rows:
+                if row[metric] is None or not row.get('published_at') or not snapshot(root,row):
+                    continue
+                stamp=datetime.fromisoformat(row['published_at'])
+                slot=nearest_slot(stamp)
+                if slot:
+                    groups[slot][stamp.astimezone(IST).date()].append(row[metric])
+            if not groups:
+                continue
+            found=True
+            scores={}
+            summaries=[]
+            for slot,days in sorted(groups.items()):
+                score=statistics.median(statistics.median(values) for values in days.values())
+                summaries.append(f'{slot} {score:g} ({len(days)} days)')
+                if len(days)>=3:
+                    scores[slot]=score
+            label=f'{platform} / {kind} / {age}'
+            notes.append(f"{label} | median daily {metric.replace('_',' ')} per post. "+', '.join(summaries)+'.')
+            if len(scores)<2:
+                notes.append('Insufficient history. Test two slots on at least three dates each.')
+            elif list(scores.values()).count(max(scores.values()))>1:
+                notes.append('The leading slots are tied. Alternate them for the next test.')
+            else:
+                notes.append(f'Highest observed median among eligible slots for {label} was {max(scores,key=scores.get)} IST. Retest with similar topics.')
+        if not found:
+            notes.append(f'{platform} | no comparable local data. Use the test times above.')
+    notes.append('Suggestions only. Confirm the exact date, time zone, account and revision with Aaron before posting.')
+    return notes
 
 def slots(day):
     if not 1<=day<=28:raise ValueError('Use experiment day 1 through 28')
@@ -29,8 +84,7 @@ def experiment(root):
             stamp=stamp.astimezone(IST)
             starts.add(stamp.date()-timedelta(days=day-1))
             group=groups[platform,age][day]
-            minute=stamp.hour*60+stamp.minute
-            slot=next((s for s in times if abs(minute-int(s[:2])*60-int(s[3:]))<=30),None)
+            slot=nearest_slot(stamp,times)
             if slot is None or slot in group:
                 group['off schedule']=r
             else:group[slot]=r
@@ -164,6 +218,7 @@ def write_brief(root,queue):
            '[Research and method](../LEARNING.md) · [Proposed calendar](calendar.csv)','',
            '## Posting time and cadence','',
            'Read summed reach as post totals. The same viewer may count more than once. These comparisons are descriptive.','']
+    lines.extend('- '+s for s in upload_times(root))
     lines.extend('- '+s for s in experiment(root))
     lines+=['','## Audience evidence','']
     lines.extend('- '+s for s in signals(root))

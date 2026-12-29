@@ -53,14 +53,40 @@ def setup(backend):
     STAMP.write_text(json.dumps(dict(backend=backend,key=fingerprint())))
     print('Setup complete. Local generation is ready.')
 
+def account_tools():
+    """Set up just the publishing runtime, even on a PC without the video models."""
+    marker = ROOT/'.venv/accounts-ready'
+    version = hashlib.sha256((ROOT/'accounts.txt').read_bytes()).hexdigest()
+    if MAIN.is_file() and marker.is_file() and marker.read_text()==version:
+        return
+    tool = uv()
+    if not MAIN.is_file():
+        run(tool,'venv','--python','3.11',MAIN.parents[1])
+    run(tool,'pip','install','--python',MAIN,'-r','accounts.txt')
+    marker.write_text(version)
+
 def main(args):
     os.chdir(ROOT)
     os.environ.update(PYTHONUTF8='1', PYTHONNOUSERSITE='1')
     os.environ.pop('PYTHONPATH',None)
     if not args or args[0] in ('-h','--help','help'):
-        print('python studio.py setup [--cuda] | demo | status | ideas | new SLUG | check SLUG | preview SLUG | build SLUG | review SLUG | audition SLUG | doctor | accounts | test')
+        print('python studio.py setup [--cuda] | demo | status | ideas | times | new SLUG | check SLUG | preview SLUG | build SLUG | review SLUG | audition SLUG | doctor | accounts | upload --help | test')
         return
     action=args[0]
+    if action=='times':
+        # Read-only, standard library only. Works before setup on an upload-only PC.
+        sys.path.insert(0,str(ROOT/'scripts'))
+        from channel_learning import upload_times
+        for note in upload_times(ROOT):
+            print(note)
+        return
+    if action in ('accounts','upload'):
+        account_tools()
+        if action=='accounts':
+            if len(args)>1:
+                raise SystemExit('Use python studio.py accounts for local setup. Read ACCOUNTS.md for login.')
+            return run(MAIN,'scripts/channel_accounts.py')
+        return run(MAIN,'scripts/uploader.py',*args[1:])
     if action=='setup':
         if args[1:] not in ([],['--cuda']):raise SystemExit('Use setup or setup --cuda')
         return setup('cu124' if '--cuda' in args else 'cpu')
@@ -75,16 +101,10 @@ def main(args):
         run(MAIN,'scripts/models.py','--verify')
         run(MAIN,'scripts/channel.py','status')
         return
-    if action in ('accounts','test'):
-        run(uv(),'pip','install','--python',MAIN,'-r','accounts.txt')
-        if action=='test':
-            os.environ['PYTHONPATH']=str(ROOT/'scripts')
-            return run(MAIN,'-m','unittest','discover','-s','tests')
-        path=ROOT/'local/accounts.json'
-        path.parent.mkdir(exist_ok=True)
-        if not path.exists():shutil.copyfile('examples/accounts.json',path)
-        print('Edit local/accounts.json and read ACCOUNTS.md. No login or upload performed.')
-        return
+    if action=='test':
+        account_tools()
+        os.environ['PYTHONPATH']=str(ROOT/'scripts')
+        return run(MAIN,'-m','unittest','discover','-s','tests')
     if action=='demo':
         dest=ROOT/'episodes/000-demo/episode.json'
         dest.parent.mkdir(parents=True,exist_ok=True)

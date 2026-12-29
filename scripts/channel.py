@@ -12,6 +12,7 @@ import channel_learning as learning
 import sys
 from channel_metrics import PLATFORMS, summary
 import channel_memory as memory
+import channel_accounts
 
 ROOT=Path(__file__).resolve().parents[1]
 EP=ROOT/'episodes'
@@ -118,7 +119,7 @@ def new_episode(slug,kind,idea=None,stage='production'):
         queue=memory.publish_index(ROOT)['next_ideas']
         if idea<1 or idea>len(queue):raise ValueError('Choose a number from the ideas list')
         parent=queue[idea-1]
-    accounts=read(ROOT/'local/accounts.json') if (ROOT/'local/accounts.json').is_file() else {}
+    accounts=channel_accounts.load(ROOT)
     folder=EP/slug
     folder.mkdir(parents=True)
     shots=[dict(scene='lab',label='',line='',gap=.17),
@@ -128,6 +129,7 @@ def new_episode(slug,kind,idea=None,stage='production'):
     brief=parent.get('brief',{}) if parent else {}
     save(folder/'episode.json',dict(language='en',format=kind,stage=stage,narrator='default',delivery='paced',wpm=155,
         youtube_channel_id=accounts.get('youtube_channel_id',''),instagram_username=accounts.get('instagram_username',''),
+        instagram=channel_accounts.reel_defaults(accounts),
         topic_parent=parent['parent'] if parent else None,question=parent['idea'] if parent else '',
         hypothesis=brief.get('experiment',''),sources=[],followups=[],review=[brief['caveat']] if brief else [],
         title=brief.get('title',''),posts=brief.get('posts',{k:'' for k in PLATFORMS}),schedule=None,shots=shots))
@@ -264,6 +266,12 @@ def dashboard():
             if platform == 'Instagram Reels':
                 handle = plan.get('instagram_username')
                 label += ' @' + handle if handle else ' (account pending)'
+                options = plan.get('instagram', {})
+                if options:
+                    label += ' · feed ' + ('yes' if options.get('share_to_feed') else 'no')
+                    label += ' · cover at ' + str(options.get('thumb_offset')) + ' ms'
+                    if 'publish_until' in options:
+                        label += ' · submit before ' + (options.get('publish_until') or 'time pending')
             if platform == 'YouTube Shorts':
                 label += ' · '+(plan.get('youtube_channel_id') or 'channel ID pending')
             for record in records:
@@ -314,7 +322,7 @@ def dashboard():
         page+='<h2>No production drafts yet</h2><p>Test cuts stay in the <a href="../../episodes/library.json">episode library</a>.</p>'
         print('Production mode. No production drafts yet. Test cuts remain in the library.')
     dest=OUT/'index.html'
-    patterns=''.join('<li>'+escape(s)+'</li>' for s in learning.signals(ROOT)+learning.experiment(ROOT))
+    patterns=''.join('<li>'+escape(s)+'</li>' for s in learning.upload_times(ROOT)+learning.signals(ROOT)+learning.experiment(ROOT))
     page+='<p><a href="../../LEARNING.md">Growth research</a> · <a href="../../learning/calendar.csv">28-day test calendar (IST)</a> · <a href="../../learning/NEXT.md">Planning brief</a></p>'
     dest.write_text(page+''.join(sections)+'<h2>Performance</h2><ul>'+insights+patterns+'</ul><h2>Follow-up ideas</h2><a href="../../learning/NEXT.md">Research, hooks and experiments</a><ol>'+backlog+'</ol></body></html>',encoding='utf8')
     print(dest)

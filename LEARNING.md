@@ -1,5 +1,17 @@
 # Learn from finished episodes
 
+## When to post
+
+Run `python studio.py times` before proposing a release. It needs no accounts, models or network access. The same guidance appears in learning/NEXT.md and the review dashboard after running status.
+
+The channel initially targets English-speaking viewers in India. Treat **6:30 PM and 9:30 PM IST** as evening tests. Alternate them on comparable topics and weekdays. Try **1 PM IST** separately if the calendar calls for a lunchtime comparison. IST is UTC+05:30. These starting times are hypotheses. Check YouTube Studio audience activity and Instagram Insights for this channel when available, and check for existing scheduled posts. If no data is available, tell Aaron which test you propose and why.
+
+The report uses observed published_at timestamps with a UTC offset. Record the actual release time, not the upload time. Provide the matching 12-character production revision, platform, format, age and performance metric in metrics.csv. Each checkout sees its own history only. The report ignores missing metrics, unverified revisions and times more than 30 minutes from a test slot. It compares Shorts engaged views and Reels reach within each format and snapshot age. It takes the median per day, then the median across days. A slot needs three distinct dates, and two slots must qualify before it identifies a leader. This is a small-sample guardrail. Topic, holidays and promotion can still change the result.
+
+The 28-day calendar is a separate test of posting frequency. Follow it only when running that experiment. The time report also works for a single post per day. No script automatically changes an approved release time.
+
+## Episode memory
+
 Run `python studio.py status` before choosing a topic. Inspect learning/NEXT.md, episodes/library.json and the review dashboard. Use `python studio.py ideas` to read the queue and `python studio.py new 002-topic --idea 1` to carry a selected question into a draft. Check the number just before creating it.
 
 Write a falsifiable hypothesis in the plan. For example, ask whether viewers stay through the second replay when a crucial detail is highlighted. Save a follow-up that uses what they have just learned. Record an uncertainty that could change the explanation. In a build, state what was measured and what is still a simulation.

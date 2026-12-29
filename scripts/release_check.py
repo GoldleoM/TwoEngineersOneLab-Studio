@@ -1,17 +1,31 @@
 """Read-only preflight. The owner supplies approval in chat. Never upload here."""
 import argparse
-from datetime import datetime
+from datetime import datetime, timedelta
 from channel import current, plans, read, ROOT
+
+def check_time(when,plan,now,platform):
+    if not when or datetime.fromisoformat(when).tzinfo is None:
+        raise ValueError('Schedule missing or expired. Set a future time and review again.')
+    start=datetime.fromisoformat(when)
+    if platform=='Instagram Reels' and 'publish_until' in plan.get('instagram',{}):
+        if not plan['instagram']['publish_until']:
+            raise ValueError('Set instagram.publish_until and review again.')
+        end=datetime.fromisoformat(plan['instagram']['publish_until'])
+        if end.tzinfo is None or not start < end <= start+timedelta(minutes=10):
+            raise ValueError('Invalid Instagram publishing window.')
+        if not start <= now < end:
+            raise ValueError('Outside the approved Instagram publishing window.')
+    elif start<=now:
+        raise ValueError('Schedule missing or expired. Set a future time and review again.')
 
 def check(episode,revision,now,platform=None):
     p=plans()[episode]
     review=current(p)
     if not review or revision!=review['review_id'][:12]:
         raise ValueError('Missing or changed draft. Review the new revision.')
-    when=review['schedule']
-    if not when or datetime.fromisoformat(when).tzinfo is None or datetime.fromisoformat(when)<=now:
-        raise ValueError('Schedule missing or expired. Set a future time and review again.')
-    if read(p).get('stage','test')!='production':
+    plan=read(p)
+    check_time(review['schedule'],plan,now,platform)
+    if plan.get('stage','test')!='production':
         raise ValueError('Waiting for a production revision. Test episodes stay local.')
     folder=ROOT/'releases'/episode/revision
     approval=folder/'approval.json'

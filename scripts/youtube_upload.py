@@ -16,6 +16,7 @@ from googleapiclient.discovery import build
 from googleapiclient.http import MediaIoBaseUpload
 
 import channel
+import channel_accounts
 import release_check
 import twoeng
 
@@ -69,10 +70,15 @@ def prepare(episode, revision):
     path = channel.plans()[episode]
     plan = channel.read(path)
     expected = plan.get('youtube_channel_id', '')
+    configured = channel_accounts.load(channel.ROOT).get('youtube_channel_id')
+    if configured and configured != expected:
+        raise ValueError('The configured YouTube channel differs from this review.')
     if (review['profile'] != 'TwoEng' or review['episode'] != episode
             or channel.digest(path) != review['plan']
             or not re.fullmatch(r'UC[\w-]{22}', expected, re.ASCII)):
         raise ValueError('Review the TwoEng destination and youtube_channel_id in episode.json.')
+    # Before review, run python studio.py times. Compare Shorts engaged views
+    # and YouTube Studio audience activity. Convert the approved time to UTC only here.
     when = datetime.fromisoformat(review['schedule']).astimezone(timezone.utc)
     body = dict(snippet=dict(title=review['title'], description=review['posts'][PLATFORM]),
                 status=dict(privacyStatus='private', publishAt=when.isoformat()))

@@ -1,5 +1,15 @@
 # Make a TwoEngineersOneLab Short
 
+## If the user asks for upload setup
+
+Read [ACCOUNTS.md](ACCOUNTS.md) first. Use the Windows setup checklist there. Run `python studio.py accounts` and `python studio.py upload doctor` in this folder. Preserve a supplied .env. Report missing settings by **name only**. The three destination identifiers are the only allowed fields. Keep the user's token, OAuth file contents and browser session out of chat, logs and Git. The operator completes interactive authentication privately. Do not render, create approval files, schedule or upload anything for a setup request. Stop after the local checks unless the operator explicitly requests a live account check.
+
+## Before recommending an upload time
+
+Run `python studio.py times` and read the timing section of [LEARNING.md](LEARNING.md). If available, also check the signed-in channel's audience activity and existing schedule on each platform. Compare Shorts engaged views and Reels reach separately. Never assume another checkout has the same private history. If evidence is thin, alternate **6:30 PM and 9:30 PM IST** on comparable posts. Use **1 PM IST** as an optional third test. Explain the evidence or uncertainty behind the proposed slot. Show an exact future date, platform, local time and UTC offset. A calendar suggestion never grants approval. Keep the schedule blank during draft creation.
+
+## For a video request
+
 When asked to make a video, carry the request through research, script, custom visuals, render and review in this working directory. Deliver files. A script alone is incomplete unless the user only requested writing. Use the existing local tools and free assets. Never publish, sign in, open a profile or set a schedule as a side effect of video creation.
 
 ## Start with the story

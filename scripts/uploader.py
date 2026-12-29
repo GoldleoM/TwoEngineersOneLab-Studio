@@ -31,6 +31,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     sub = parser.add_subparsers(dest='action', required=True)
     sub.add_parser('doctor', help='check destination configuration and local prerequisites')
+    inspect = sub.add_parser('inspect', help='check a local Reel without uploading it')
+    inspect.add_argument('file', type=Path)
+    inspect.add_argument('--output', type=Path, help='write a separate 1080p MP4 for review')
+    status = sub.add_parser('instagram-status', help='read an existing Meta container without posting')
+    status.add_argument('container', help='numeric creation ID from the failed attempt')
     for platform, flag in [('youtube','--schedule'), ('instagram','--publish')]:
         command = sub.add_parser(platform, allow_abbrev=False, help='check one approved release')
         command.add_argument('episode')
@@ -42,6 +47,12 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.action == 'doctor':
         return doctor()
+    if args.action == 'inspect':
+        import reel_check
+        return reel_check.inspect(args.file, args.output)
+    if args.action == 'instagram-status':
+        import instagram_upload
+        return instagram_upload.check_status(args.container)
     import channel
     if args.episode not in channel.plans():
         raise ValueError('Unknown local episode. Check the slug and clone.')

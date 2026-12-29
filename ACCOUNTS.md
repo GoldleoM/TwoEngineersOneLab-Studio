@@ -82,3 +82,31 @@ For an authorized release only, append `--schedule` to the YouTube command or `-
 Verify the result on the platform and in releases/. A failed thumbnail step may follow a successful video upload. Never repost to fix a thumbnail. For any uncertain outcome, check the live platform and attempt records before acting. Instagram's `--resume` is only for a verified unfinished upload of the same reviewed bytes and container, alongside `--publish`. Never retry an uncertain publish call.
 
 The command dispatcher is [scripts/uploader.py](scripts/uploader.py). It calls [youtube_upload.py](scripts/youtube_upload.py) or [instagram_upload.py](scripts/instagram_upload.py). The shared [release check](scripts/release_check.py) protects both paths. Keep the complete folder together.
+
+## 7. Diagnose a failed Instagram upload
+
+Keep the originals, project files, .env and release records. For a Git checkout with local changes, preserve them before running `git pull --ff-only`. Unpack ZIP updates in a separate folder. The commands below work independently of the episode name. Run them once per affected video, replacing the path and CONTAINER_ID.
+
+~~~powershell
+python studio.py upload inspect "C:\Videos\episode.mp4"
+python studio.py upload instagram-status CONTAINER_ID
+~~~
+
+The first command checks local media properties without sending the file. Warnings cover a subset of [Meta's Reel specifications](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media). Passing these checks cannot guarantee acceptance. An HTTP 400 or ProcessingFailedError alone does not establish a timeout.
+
+The second command uses the saved Windows login for read-only checks. Find `container_id` in `releases/<slug>/<revision>/instagram-attempt.json`. For other upload scripts use the creation ID returned by POST /media for that specific attempt. Never substitute the account ID. If the ID is missing, inspect the existing local logs. Do not send another file to obtain an ID.
+
+Compare the live profile and release records with the exact video. Follow [Meta's container state](https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-container).
+
+- PUBLISHED means verify the live link and stop. FINISHED means the upload is ready. Check whether publication was already requested before taking any action.
+- IN_PROGRESS means wait and check again. A missing byte count is unknown. Zero bytes means Meta recorded no progress at that check. Never restart blindly.
+- ERROR or EXPIRED means stop using that container. Preserve the failed attempt. Investigate the numeric codes before preparing a new reviewed release.
+- Share only the file summary, HTTP status, numeric error codes, container state and byte counts. Keep raw responses, URLs with credentials, tokens and headers private.
+
+If the file needs converting, this optional local command creates a **separate** H.264/AAC copy with fast start and no edit lists. It preserves the original and refuses to replace an existing output.
+
+~~~powershell
+python studio.py upload inspect "C:\Videos\episode.mp4" --output "C:\Videos\episode-review.mp4"
+~~~
+
+Watch the copy for framing and audio sync. It is a new candidate for review. The publisher still uses the reviewed master. Never swap a file under an existing approval. Even a test upload transfers media to Meta. Stop diagnosis before transmission, hosting, retries or publishing.

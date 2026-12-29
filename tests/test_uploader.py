@@ -53,6 +53,18 @@ class Config(TestCase):
             cfg.load(self.root)
 
 
+class MetaResponse(TestCase):
+    @patch('instagram_upload.requests.post')
+    def test_binary_error_keeps_codes_only(self, request):
+        request.return_value.status_code = 400
+        request.return_value.ok = False
+        request.return_value.json.return_value = dict(error=dict(
+            type='ProcessingFailedError', code=100, error_subcode=12345, message='private detail'))
+        with self.assertRaisesRegex(ValueError, 'binary upload.*400.*100.*12345') as exc:
+            api.post('https://example.invalid/', 'private', b'video', upload=True)
+        self.assertNotIn('private', str(exc.exception))
+
+
 class Instagram(TestCase):
     def setUp(self):
         self.root=Path(self.enterContext(TemporaryDirectory()))
@@ -92,6 +104,43 @@ class Instagram(TestCase):
         self.saved.assert_not_called()
         self.graph.assert_not_called()
         self.post.assert_not_called()
+
+    def test_status_checks_existing_upload_only(self):
+        self.graph.side_effect = [dict(user_id='1234', username='example'),
+            dict(data=[dict(quota_usage=0)]), dict(status_code='ERROR', status='2207003',
+            video_status=dict(uploading_phase=dict(status='error', bytes_transferred=0,
+            source_file_size=0, errors=[dict(code=123, message='private detail')])))]
+        report = uploader.main(['instagram-status', '42'])
+        self.assertEqual(report['status'], 2207003)
+        self.assertEqual(report['uploading_phase']['errors'], [{'code': 123}])
+        self.assertNotIn('private', str(report))
+        self.post.assert_not_called()
+
+    def test_invalid_container_rejected_before_login(self):
+        with self.assertRaises(ValueError):
+            uploader.main(['instagram-status', '42/media'])
+        self.saved.assert_not_called()
+
+    def test_status_fallback(self):
+        self.graph.side_effect = [ValueError('unsupported field'), dict(status_code='FINISHED')]
+        self.assertEqual(api.progress_report('graph', '42', 'dummy'), {'status_code':'FINISHED'})
+        self.post.assert_not_called()
+
+    def test_binary_failure_saved_without_publishing_or_restarting_at_zero(self):
+        progress = dict(status_code='IN_PROGRESS', video_status=dict(
+            uploading_phase=dict(bytes_transferred=0, source_file_size=0)))
+        self.graph.side_effect = [dict(data=[]), progress, dict(data=[]), progress]
+        self.post.side_effect = [dict(id='42', uri='https://rupload.facebook.com/ig-api-upload/v27.0/42'),
+                                 ValueError('binary upload failed')]
+        with patch.object(ig,'verify'):
+            with self.assertRaisesRegex(ValueError, 'binary upload failed'):
+                api.run(*self.args, publish=True)
+            attempt = channel.read(self.folder/'instagram-attempt.json')
+            self.assertEqual(attempt['diagnostics']['uploading_phase']['bytes_transferred'], 0)
+            self.assertFalse((self.folder/'Instagram Reels.json').exists())
+            with self.assertRaisesRegex(ValueError, 'Unverified transfer'):
+                api.run(*self.args, publish=True, resume=True)
+        self.assertEqual(self.post.call_count, 2)
 
     def test_requires_approval(self):
         self.approval.unlink()

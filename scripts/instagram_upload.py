@@ -19,6 +19,70 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
+def number(value):
+    if type(value) is int or (isinstance(value, str) and value.isascii()
+                              and value.isdecimal() and len(value) <= 20):
+        return int(value)
+
+
+def codes(error):
+    # Meta can echo request data in error messages. Only retain numeric codes.
+    if not isinstance(error, dict):
+        return {}
+    return {key: number(error[key]) for key in ('code', 'error_subcode', 'subcode')
+            if number(error.get(key)) is not None}
+
+
+def progress_report(base, container, token):
+    if not isinstance(container, str) or not container.isascii() or not container.isdecimal():
+        raise ValueError('Use the numeric creation ID from the existing attempt.')
+    try:
+        data = ig.read_graph(base, container, 'status_code,status,video_status', token)
+    except ValueError:
+        # Some API responses expose container state without the transfer phases.
+        data = ig.read_graph(base, container, 'status_code,status', token)
+    state = data.get('status_code')
+    if state not in ('IN_PROGRESS', 'FINISHED', 'PUBLISHED', 'ERROR', 'EXPIRED'):
+        raise ValueError('Unknown container state. Check Instagram before retrying.')
+    result = {'status_code': state}
+    if number(data.get('status')) is not None:
+        result['status'] = number(data['status'])
+    video = data.get('video_status')
+    if isinstance(video, dict):
+        for key in ('uploading_phase', 'processing_phase', 'publishing_phase'):
+            phase = video.get(key)
+            if not isinstance(phase, dict):
+                continue
+            details = {k: number(phase[k]) for k in ('bytes_transferred', 'source_file_size')
+                       if number(phase.get(k)) is not None}
+            if phase.get('status') in ('error', 'complete', 'in_progress', 'not_started'):
+                details['status'] = phase['status']
+            errors = phase.get('errors')
+            if isinstance(errors, list):
+                details['errors'] = [codes(e) for e in errors if codes(e)]
+            result[key] = details
+    return result
+
+
+def check_status(container):
+    if not container.isascii() or not container.isdecimal():
+        raise ValueError('Use the numeric creation ID from the existing attempt.')
+    twoeng.resolve()
+    token = ig.saved_token()
+    ig.verify(token)
+    base = 'https://graph.instagram.com' if token.startswith('IG') else 'https://graph.facebook.com'
+    report = progress_report(base, container, token)
+    print(json.dumps(report, indent=2))
+    print({
+        'IN_PROGRESS': 'Wait and recheck the same container. Do not create another upload.',
+        'FINISHED': 'Ready for publishing. Check the release record and profile before any action.',
+        'PUBLISHED': 'Already published. Verify the live Reel. Do not resubmit.',
+        'ERROR': 'Failed container. Inspect the codes and local file. Do not resume.',
+        'EXPIRED': 'Expired container. Check the live account and release record. Do not resume.',
+    }[report['status_code']])
+    return report
+
+
 def prepare(episode, revision):
     expected, account_id = ig.destination()
     review, username = instagram_browser.prepare(episode, revision)
@@ -57,9 +121,11 @@ def post(url, token, data, upload=False, offset=0):
         error = result.get('error') if isinstance(result, dict) else None
         if not isinstance(error, dict):
             error = result if isinstance(result, dict) else {}
-        code = error.get('code')
-        detail = f' (code {code})' if isinstance(code, int) else ''
-        raise ValueError(f'Meta rejected the request with HTTP {response.status_code}{detail}.')
+        detail = codes(error)
+        if error.get('type') == 'ProcessingFailedError':
+            detail['type'] = 'ProcessingFailedError'
+        stage = 'binary upload' if upload else 'Graph request'
+        raise ValueError(f'Meta rejected the {stage} with HTTP {response.status_code} {json.dumps(detail)}.')
     return result
 
 
@@ -99,16 +165,19 @@ def run(episode, revision, publish=False, resume=False):
         record = saved
         container = record['container_id']
         uri = f'https://rupload.facebook.com/ig-api-upload/v27.0/{container}'
-        progress = ig.read_graph(base, container, 'status_code,video_status', token)
+        progress = progress_report(base, container, token)
         if progress['status_code'] not in ('FINISHED', 'IN_PROGRESS'):
             raise ValueError('Check the existing container before proceeding.')
         # FINISHED marks a ready Reel even if the temporary upload has been discarded.
         if progress['status_code'] == 'FINISHED':
             offset = len(video)
         else:
-            offset = progress['video_status']['uploading_phase']['bytes_transferred']
-        if type(offset) is not int or not 0 <= offset <= len(video):
-            raise ValueError('Unexpected upload offset.')
+            phase = progress.get('uploading_phase', {})
+            offset = phase.get('bytes_transferred')
+            if (type(offset) is not int or not 0 < offset <= len(video)
+                    or phase.get('source_file_size', len(video)) != len(video)
+                    or phase.get('status') == 'error'):
+                raise ValueError('Unverified transfer progress. Check instagram-status before retrying.')
         print('Existing container:', progress['status_code'], flush=True)
     else:
         with attempt.open('x', encoding='utf8') as stream:
@@ -121,8 +190,19 @@ def run(episode, revision, publish=False, resume=False):
         raise ValueError('Unexpected Meta upload endpoint.')
     record.update(container_id=container, status='uploading')
     channel.save(attempt, record)
-    if offset < len(video) and post(uri, token, video, upload=True, offset=offset).get('success') is not True:
-        raise ValueError('Upload unconfirmed.')
+    if offset < len(video):
+        try:
+            if post(uri, token, video, upload=True, offset=offset).get('success') is not True:
+                raise ValueError('Upload unconfirmed.')
+        except ValueError:
+            try:
+                record['diagnostics'] = progress_report(base, container, token)
+                channel.save(attempt, record)
+                print(json.dumps(record['diagnostics'], indent=2), flush=True)
+            except (OSError, ValueError):
+                print('Transfer status unavailable. Check the saved attempt.', flush=True)
+            print('Read-only check: python studio.py upload instagram-status', container, flush=True)
+            raise
     record.update(status='processing')
     channel.save(attempt, record)
     print('Reel uploaded. Waiting for Meta processing.', flush=True)

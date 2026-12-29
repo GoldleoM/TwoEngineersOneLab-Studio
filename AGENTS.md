@@ -4,6 +4,10 @@
 
 Read [ACCOUNTS.md](ACCOUNTS.md) first. Use the Windows setup checklist there. Run `python studio.py accounts` and `python studio.py upload doctor` in this folder. Preserve a supplied .env. Report missing settings by **name only**. The three destination identifiers are the only allowed fields. Keep the user's token, OAuth file contents and browser session out of chat, logs and Git. The operator completes interactive authentication privately. Do not render, create approval files, schedule or upload anything for a setup request. Stop after the local checks unless the operator explicitly requests a live account check.
 
+## When an Instagram upload fails
+
+Follow section 7 of [ACCOUNTS.md](ACCOUNTS.md). Inspect each local file separately. For a requested live diagnosis, read the existing container for that exact file. Save no raw error bodies. Report numeric codes, transfer progress and file warnings. Separate observations from guesses. Never perform a test upload, retry, host a file publicly or publish during diagnosis. A replacement encode needs fresh review.
+
 ## Before recommending an upload time
 
 Run `python studio.py times` and read the timing section of [LEARNING.md](LEARNING.md). If available, also check the signed-in channel's audience activity and existing schedule on each platform. Compare Shorts engaged views and Reels reach separately. Never assume another checkout has the same private history. If evidence is thin, alternate **6:30 PM and 9:30 PM IST** on comparable posts. Use **1 PM IST** as an optional third test. Explain the evidence or uncertainty behind the proposed slot. Show an exact future date, platform, local time and UTC offset. A calendar suggestion never grants approval. Keep the schedule blank during draft creation.
